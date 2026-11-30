@@ -1,0 +1,9 @@
+sources:
+  - name: jobs
+    database: raw #refers to databricks catalog: raw 
+    schema: jobs
+    tables:
+      - name: raw_job_postings
+        description: One row per job posting.
+      - name: raw_job_skills
+        description: One row per job/skill.      
