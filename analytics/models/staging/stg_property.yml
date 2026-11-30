@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: stg_job_postings
+    description: One row per posting per scrape day - a job re-scraped across days keeps every row, excluding scraping errors.
+    columns:
+      - name: job_id
+        description: The scraper's posting ID (nulls and duplicates across scrapes kept for intermediate).
+      - name: job_title
+        description: Posting title as scraped.
+        data_tests:
+          - not_null
+      - name: company_name
+        description: Employer name, trimmed.
+      - name: job_location
+        description: Geographic location of the job posting as scraped.
+      - name: platform
+        description: Posting platform or job board (job_via with the leading 'via' artifact removed).
+      - name: job_posted_at
+        description: Raw relative posted time (e.g., '10 hours ago'), kept unparsed in staging.
+      - name: job_salary
+        description: Raw salary text as scraped, kept unparsed in staging.
+      - name: job_schedule_type
+        description: Employment schedule type (e.g., Full-time, Contractor); nulls kept as scraped.
+      - name: job_work_from_home
+        description: Boolean indicating if the posting is flagged as remote.
+      - name: job_extensions_raw
+        description: Raw JSON array string containing schedule, degree, and benefits metadata.
+      - name: search_at
+        description: Timestamp when the job posting was collected.
+      - name: search_date
+        description: Scrape day when the job posting was collected.
+      - name: search_term
+        description: Role keyword parameter used by the scraper to collect the posting.
+      - name: search_location
+        description: Location parameter used by the scraper to collect the posting.
+
+  - name: stg_job_skills
+    description: Cleaned mapping between job postings and extracted skill keywords, excluding rescued records.
+    columns:
+      - name: job_id
+        description: Foreign key referencing the job posting in stg_job_postings.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_job_postings')
+                field: job_id
+      - name: skill_id
+        description: Unique hash identifier for each skill keyword.
+        data_tests:
+          - not_null
+      - name: skill_keyword
+        description: Normalized skill name, trimmed.
+        data_tests:
+          - not_null
