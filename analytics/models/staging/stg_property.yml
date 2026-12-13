@@ -14,26 +14,68 @@ models:
         description: Employer name, trimmed.
       - name: job_location
         description: Geographic location of the job posting as scraped.
-      - name: platform
+      - name: source_platform
         description: Posting platform or job board (job_via with the leading 'via' artifact removed).
       - name: job_posted_at
         description: Raw relative posted time (e.g., '10 hours ago'), kept unparsed in staging.
       - name: job_salary
         description: Raw salary text as scraped, kept unparsed in staging.
+      - name: salary_min
+        description: Parsed lower bound salary amount adjusted for K/M suffixes, unannualized.
+        data_tests:
+          - non_negative
+      - name: salary_max
+        description: Parsed upper bound salary amount adjusted for K/M suffixes (or single value), unannualized.
+        data_tests:
+          - non_negative
+      - name: salary_avg
+        description: Average of parsed salary_min and salary_max, unannualized.
+        data_tests:
+          - non_negative        
+      - name: salary_period
+        description: Pay period extracted from the end of job_salary (e.g., year, hour, month, day, week).
+      - name: salary_currency
+        description: Currency prefix extracted from job_salary, defaulting to USD when salaried without marker.
       - name: job_schedule_type
         description: Employment schedule type (e.g., Full-time, Contractor); nulls kept as scraped.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Full-time, Part-time, Contractor, Internship]
+              config:
+                severity: warn
+                
       - name: job_work_from_home
         description: Boolean indicating if the posting is flagged as remote.
-      - name: job_extensions_raw
-        description: Raw JSON array string containing schedule, degree, and benefits metadata.
-      - name: search_at
+      - name: searched_at
         description: Timestamp when the job posting was collected.
       - name: search_date
         description: Scrape day when the job posting was collected.
       - name: search_term
         description: Role keyword parameter used by the scraper to collect the posting.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Data Scientist', 'Data Engineer', 'Data Analyst']
+
       - name: search_location
         description: Location parameter used by the scraper to collect the posting.
+      - name: has_no_degree_mentioned
+        description: True when the posting lists 'No degree mentioned' in job_extensions_raw.
+        data_tests:
+          - not_null
+      - name: has_health_insurance
+        description: True when the posting lists 'Health insurance' in job_extensions_raw.
+        data_tests:
+          - not_null
+      - name: has_dental_insurance
+        description: True when the posting lists 'Dental insurance' in job_extensions_raw.
+        data_tests:
+          - not_null
+      - name: has_paid_time_off
+        description: True when the posting lists 'Paid time off' in job_extensions_raw.
+        data_tests:
+          - not_null
 
   - name: stg_job_skills
     description: Cleaned mapping between job postings and extracted skill keywords, excluding rescued records.
@@ -54,3 +96,19 @@ models:
         description: Normalized skill name, trimmed.
         data_tests:
           - not_null
+
+unit_tests:
+  - name: test_parse_salary_shape
+    description: "parse_salary handles a range, a single value, and no salary at all"
+    model: stg_job_postings
+    given:     
+      - input: source('jobs', 'raw_job_postings')     
+        rows:
+          - {job_id: 1, job_salary: "100K–186K a year"}
+          - {job_id: 2, job_salary: "32.50 an hour"}
+          - {job_id: 3, job_salary: null}
+    expect:
+        rows:
+          - {job_id: 1, salary_min: 100000, salary_max: 186000}
+          - {job_id: 2, salary_min: 32.5, salary_max: 32.5}        
+          - {job_id: 3, salary_min: null, salary_max: null}        
