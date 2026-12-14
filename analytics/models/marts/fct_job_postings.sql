@@ -1,6 +1,19 @@
+{{
+    config(
+        materialized='incremental',
+        unique_key='job_id',
+        incremental_strategy='merge'
+    )
+}}
 WITH source_filtered AS (
     SELECT * FROM {{ ref('stg_job_postings') }}
     WHERE job_id IS NOT NULL
+    {% if is_incremental() %}
+      AND search_date >= (
+          SELECT COALESCE(MAX(search_date), DATE '1900-01-01')
+          FROM {{ this }}
+      )
+    {% endif %}
 ),
 deduped AS ( 
     SELECT *,
